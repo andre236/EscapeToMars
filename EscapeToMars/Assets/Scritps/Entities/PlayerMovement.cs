@@ -15,14 +15,19 @@ public class PlayerMovement : MonoBehaviour
     private Vector2 _movementVector;
     private Vector2 _rbPlayerPositionRoundX;
     private Vector2 _rbPlayerPositionRoundY;
-    [SerializeField]
-    private Vector2 _raycastOffset;
 
     private Vector2 _startTouchPosition;
-    private Vector2 _endTouchPosition;
+    private int _swipeFingerId;
+    private bool _isTrackingSwipe;
 
+#if UNITY_EDITOR
+    private Vector2 _mouseSwipeStartPosition;
+    private bool _isTrackingMouseSwipe;
+#endif
 
     private Player _player;
+
+    private const float MinimumSwipeDistance = 50f;
 
     public int MovementSpeed { get; private set; } = 5;
 
@@ -128,9 +133,6 @@ public class PlayerMovement : MonoBehaviour
 
     public void ControlToMove()
     {
-        var xOrig = transform.position.x + _raycastOffset.x;
-        var yOrig = transform.position.y + _raycastOffset.y;
-
         var rayCastUpA = Physics2D.Raycast(new Vector2(transform.position.x + -0.25f, transform.position.y), Vector2.up, 0.6f, _permissionLayersMovement);
         var rayCastUpB = Physics2D.Raycast(new Vector2(transform.position.x + 0.25f, transform.position.y), Vector2.up, 0.6f, _permissionLayersMovement);
 
@@ -144,7 +146,6 @@ public class PlayerMovement : MonoBehaviour
         var rayCastLeftB = Physics2D.Raycast(new Vector2(transform.position.x, transform.position.y + -0.28f), Vector2.left, 0.6f, _permissionLayersMovement);
 
         bool ConditionsPlayerToMove = !_player.IsDead && !GameManager.Instance.IsLoadingStep;
-
 
         if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) && ConditionsPlayerToMove)
         {
@@ -178,6 +179,7 @@ public class PlayerMovement : MonoBehaviour
             RequestToMoveDown = false;
         }
 
+        ReadSwipeInput(ConditionsPlayerToMove);
 
         if (RequestToMoveDown && rayCastDownA.collider == null && rayCastDownB.collider == null)
         {
@@ -203,63 +205,93 @@ public class PlayerMovement : MonoBehaviour
             RequestToMoveRight = false;
         }
 
-        if(Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began)
+    }
+
+    private void ReadSwipeInput(bool canMove)
+    {
+        for (int i = 0; i < Input.touchCount; i++)
         {
-            _startTouchPosition = Input.GetTouch(0).position;
+            Touch touch = Input.GetTouch(i);
+
+            if (touch.phase == TouchPhase.Began)
+            {
+                _swipeFingerId = touch.fingerId;
+                _startTouchPosition = touch.position;
+                _isTrackingSwipe = true;
+                continue;
+            }
+
+            if (!_isTrackingSwipe || touch.fingerId != _swipeFingerId)
+            {
+                continue;
+            }
+
+            if (touch.phase == TouchPhase.Canceled)
+            {
+                _isTrackingSwipe = false;
+                continue;
+            }
+
+            if (touch.phase != TouchPhase.Ended)
+            {
+                continue;
+            }
+
+            _isTrackingSwipe = false;
+            Vector2 swipeDelta = touch.position - _startTouchPosition;
+            RequestMovementFromSwipe(swipeDelta, canMove);
         }
 
-        if (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Ended)
+#if UNITY_EDITOR
+        ReadMouseSwipeInput(canMove);
+#endif
+    }
+
+    private void RequestMovementFromSwipe(Vector2 swipeDelta, bool canMove)
+    {
+        if (!canMove || swipeDelta.magnitude < MinimumSwipeDistance)
         {
-            _endTouchPosition = Input.GetTouch(0).position;
-            float distanceXtouch = Mathf.Abs(_endTouchPosition.x - _startTouchPosition.x);
-            float distanceYtouch = Mathf.Abs(_endTouchPosition.y - _startTouchPosition.y);
+            return;
+        }
 
-            if(distanceXtouch > distanceYtouch)
+        if (Mathf.Abs(swipeDelta.x) > Mathf.Abs(swipeDelta.y))
+        {
+            if (swipeDelta.x < 0)
             {
-                if (_endTouchPosition.x < _startTouchPosition.x && ConditionsPlayerToMove)
-                {
-                    RequestToMoveLeft = true;
-                    RequestToMoveRight = false;
-                    RequestToMoveUp = false;
-                    RequestToMoveDown = false;
-                }
-
-                if (_endTouchPosition.x > _startTouchPosition.x && ConditionsPlayerToMove)
-                {
-                    RequestToMoveLeft = false;
-                    RequestToMoveRight = true;
-                    RequestToMoveUp = false;
-                    RequestToMoveDown = false;
-                }
+                MoveLeftPlayer();
             }
             else
             {
-                if (_endTouchPosition.y < _startTouchPosition.y && ConditionsPlayerToMove)
-                {
-                    RequestToMoveLeft = false;
-                    RequestToMoveRight = false;
-                    RequestToMoveUp = false;
-                    RequestToMoveDown = true;
-                }
-
-                if (_endTouchPosition.y > _startTouchPosition.y && ConditionsPlayerToMove)
-                {
-                    RequestToMoveLeft = false;
-                    RequestToMoveRight = false;
-                    RequestToMoveUp = true;
-                    RequestToMoveDown = false;
-                }
+                MoveRightPlayer();
             }
+        }
+        else if (swipeDelta.y < 0)
+        {
+            MoveDownPlayer();
+        }
+        else
+        {
+            MoveUpPlayer();
+        }
+    }
 
-
-
-
-
+#if UNITY_EDITOR
+    private void ReadMouseSwipeInput(bool canMove)
+    {
+        if (Input.GetMouseButtonDown(0))
+        {
+            _mouseSwipeStartPosition = Input.mousePosition;
+            _isTrackingMouseSwipe = true;
         }
 
-
-
+        if (Input.GetMouseButtonUp(0) && _isTrackingMouseSwipe)
+        {
+            _isTrackingMouseSwipe = false;
+            Vector2 swipeDelta = (Vector2)Input.mousePosition - _mouseSwipeStartPosition;
+            RequestMovementFromSwipe(swipeDelta, canMove);
+        }
     }
+#endif
 
     public void MoveToDirection(string direction)
     {

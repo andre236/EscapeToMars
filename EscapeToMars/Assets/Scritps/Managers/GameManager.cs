@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -10,6 +10,8 @@ namespace Managers
         private GameObject _flagGO;
         private GameObject _player;
         private Transform _initialPosition;
+
+        
 
         public static GameManager Instance;
 
@@ -36,7 +38,6 @@ namespace Managers
         {
             GetData();
         }
-
 
         public void GetData()
         {

@@ -454,6 +454,10 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   _raycastOffset: {x: 0, y: 0}
+  _joyButtonUp: 334
+  _joyButtonDown: 336
+  _joyButtonRight: 335
+  _joyButtonLeft: 337
 --- !u!50 &6948057287689520849
 Rigidbody2D:
   serializedVersion: 4
